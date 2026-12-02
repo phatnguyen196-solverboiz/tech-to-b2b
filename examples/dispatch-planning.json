@@ -1,0 +1,179 @@
+{
+  "topic": "Lập tuyến giao theo khung giờ và tải trọng xe",
+  "industry": "Phân phối nội thành",
+  "market": "Việt Nam",
+  "technical_sources": [
+    {
+      "id": "S1",
+      "title": "Ví dụ VRPTW của Google OR-Tools",
+      "url": "https://developers.google.com/optimization/routing/vrptw",
+      "excerpt": "Ví dụ nhận ma trận thời gian, vị trí kho, đội xe và khung giờ tại các điểm. Bộ giải áp ràng buộc thời gian rồi xuất chuỗi điểm ghé và khoảng thời điểm khả thi cho từng xe.",
+      "kind": "docs",
+      "date": "",
+      "provenance": "Tóm lược tài liệu và ví dụ công khai của OR-Tools cho ca minh họa."
+    },
+    {
+      "id": "S2",
+      "title": "Định dạng dữ liệu VROOM",
+      "url": "https://github.com/VROOM-Project/vroom/blob/master/docs/API.md",
+      "excerpt": "VROOM nhận dữ liệu JSON về công việc, xe, khung giờ, tải và ma trận di chuyển. Kết quả có tuyến theo xe và danh sách công việc chưa được phân tuyến để người điều phối xử lý.",
+      "kind": "docs",
+      "date": "",
+      "provenance": "Tóm lược tài liệu API công khai của VROOM cho ca minh họa."
+    }
+  ],
+  "business_sources": [
+    {
+      "id": "S3",
+      "title": "UPS mô tả việc triển khai ORION và UPSNav",
+      "url": "https://about.ups.com/ca/en/newsroom/press-releases/innovation-driven/ups-deploys-purpose-built-navigation-for-ups-service-personnel.html",
+      "excerpt": "UPS công bố ORION xác định thứ tự dừng lấy và giao hàng, còn UPSNav đưa hướng dẫn từ tuyến đó đến tài xế. Đây là ca vận hành do nhà triển khai công bố, tại một doanh nghiệp khác với phân khúc giả định.",
+      "kind": "market",
+      "date": "",
+      "provenance": "Tóm lược thông cáo công khai của đơn vị triển khai."
+    },
+    {
+      "id": "S4",
+      "title": "Ràng buộc mô phỏng của ca điều phối",
+      "url": "",
+      "excerpt": "Môi trường mô phỏng chỉ cho phép đọc bản sao và cấm gửi lệnh điều xe vào hệ thống đang chạy.",
+      "kind": "constraint",
+      "date": "",
+      "provenance": "Quy tắc được đặt trong ca minh họa, không phải lời của khách hàng."
+    }
+  ],
+  "stages": {
+    "plan": {
+      "research_question": "Một nhà phân phối nội thành có thể cải thiện kế hoạch giao mà vẫn giữ khung giờ, tải trọng và độ bao phủ đơn như ca đang vận hành hay không?",
+      "scope": "Ca giả định. Chỉ phát lại dữ liệu lịch sử trên bản sao, điều phối viên xem kết quả và xác nhận tính khả thi.",
+      "tech_queries": ["OR-Tools VRPTW time matrix depot arrival constraints", "VROOM API capacity time windows unassigned jobs"],
+      "business_queries": ["dispatch routing documented deployment stop sequence driver", "delivery incumbent route planning time windows customer pilot"],
+      "stop_conditions": ["Dừng phương án cần gửi lệnh điều xe trong pilot mô phỏng.", "Dừng so sánh nếu thiếu dữ liệu để phát lại hai phương án trên cùng đơn, xe và ma trận."]
+    },
+    "technology": {
+      "capabilities": [
+        {
+          "id": "T1",
+          "name": "Sắp thứ tự điểm giao theo khung giờ",
+          "mechanism": "Mô hình hóa thời gian di chuyển và thời gian phục vụ theo tuyến, giới hạn giờ ghé của từng đơn bằng ràng buộc thời gian.",
+          "inputs": ["Điểm giao và kho", "Ma trận thời gian di chuyển", "Khung giờ và số xe"],
+          "outputs": ["Thứ tự điểm ghé theo xe", "Thời điểm đến khả thi"],
+          "preconditions": ["Khai báo tải, ca xe và thời gian phục vụ trong mô hình áp dụng", "Chuẩn hóa đơn vị thời gian"],
+          "failure_modes": ["Ma trận bỏ qua tắc đường theo ca", "Các khung giờ xung đột và không có nghiệm"],
+          "reuse_mode": "reuse",
+          "license_notes": "Xem giấy phép phiên bản OR-Tools và quyền dùng dữ liệu ma trận trước khi triển khai.",
+          "source_ids": ["S1"],
+          "verification": "reported"
+        },
+        {
+          "id": "T2",
+          "name": "So phương án theo tải và hiển thị việc chưa được gán",
+          "mechanism": "Biểu diễn xe và đơn trên VROOM với cùng khung giờ, tải và ma trận để nhận tuyến và công việc chưa được phân.",
+          "inputs": ["Bộ đơn và xe dạng JSON", "Ma trận thời gian dùng để đối chiếu"],
+          "outputs": ["Tuyến theo xe", "Đơn chưa được phân"],
+          "preconditions": ["Hai bộ giải dùng cùng dữ liệu đầu vào và cách tính kết quả"],
+          "failure_modes": ["Tuyến có vẻ ngắn hơn do bỏ đơn", "Hai cấu hình tính tiền phạt khác nhau"],
+          "reuse_mode": "reuse",
+          "license_notes": "Ghi phiên bản VROOM và điều kiện dùng bộ định tuyến hoặc ma trận đi kèm.",
+          "source_ids": ["S2"],
+          "verification": "reported"
+        }
+      ],
+      "unknowns": ["Tốc độ tìm nghiệm và chất lượng tuyến chưa được đo trên mẫu của phân khúc giả định."]
+    },
+    "business": {
+      "problems": [
+        {
+          "id": "B1",
+          "segment": "Nhà phân phối nội thành có đội xe và hẹn giờ giao, phân khúc giả định",
+          "buyer": "Giả thuyết về trưởng vận hành giao nhận",
+          "operator": "Giả thuyết về điều phối viên chốt ca giao",
+          "current_workflow": ["Gom đơn và xe khả dụng theo ca", "Xếp thứ tự ghé và kiểm tra ràng buộc", "Chốt tuyến cho tài xế và xử lý đơn phát sinh"],
+          "pain": "Cần xác minh liệu điều phối viên thường phải sửa tuyến vì khung giờ xung đột và có đủ dữ liệu lịch sử để lượng hóa vấn đề.",
+          "data_available": ["Cần hỏi lịch giao đã chốt, danh sách xe, tải, khung giờ và thời gian dừng"],
+          "baseline": "Chưa có số nền. Dùng tuyến chốt lịch sử hoặc bộ lập tuyến hiện tại của khách khi có quyền tiếp cận.",
+          "alternatives": ["Điều phối hiện tại", "Bộ lập tuyến sẵn có trong hệ thống vận tải", "Bộ giải cấu hình riêng"],
+          "source_ids": ["S3", "S4"],
+          "customer_confirmed": false,
+          "unknowns": ["Quy trình hiện tại chỉ là giả thuyết, chưa có log hoặc phỏng vấn khách."]
+        }
+      ],
+      "unknowns": ["Chưa biết quy mô đơn, chi phí sửa tuyến và quyền dùng dữ liệu lịch sử."]
+    },
+    "options": {
+      "options": [
+        {
+          "id": "O1",
+          "title": "Phát lại ca giao và đề xuất tuyến nháp cho điều phối viên",
+          "capability_ids": ["T1", "T2"],
+          "problem_id": "B1",
+          "business_change": "Điều phối viên xem tuyến nháp và ca không khả thi trước khi quyết định có đáng thử với đội xe.",
+          "workflow": ["Khóa ảnh chụp đơn, xe và khung giờ của ca", "Phát lại tuyến hiện tại, OR-Tools và VROOM trên cùng ma trận", "Gắn cờ quá tải, trễ hẹn và đơn chưa gán", "Điều phối viên đánh giá khác biệt"],
+          "exceptions": ["Ca không có nghiệm được ghi nhận riêng", "Đơn thiếu địa chỉ được trả về để bổ sung", "Tuyến bỏ đơn hoặc vi phạm ràng buộc không được tính là tiết kiệm"],
+          "integration": "Đọc tệp lịch sử đã ẩn thông tin và xuất báo cáo cục bộ.",
+          "baseline_option": "Phương án điều phối đã chốt lịch sử và VROOM chạy cùng dữ liệu.",
+          "kpis": ["Chênh lệch phần trăm phút chạy xe của mỗi cặp ca theo cùng ma trận", "Số đơn chưa phân và số vi phạm khung giờ, tải trọng", "Phút điều phối viên xem và sửa tuyến nháp"],
+          "pilot": "Lấy mẫu ca thường và ca cao điểm sau khi khách cấp quyền, tách các ca dự phòng trước khi chỉnh tham số, giữ nguyên mẫu cho mọi phương án. Đây là phép thử đề xuất chưa chạy.",
+          "stop_rule": "Dừng nếu việc giảm thời gian đến từ bỏ đơn hay vi phạm ràng buộc, hoặc nếu lợi thế không còn khi so bộ lập tuyến hiện tại.",
+          "cost_assumptions": ["Ước lượng riêng phí ma trận tuyến, công chuẩn hóa dữ liệu và phút duyệt của điều phối viên."],
+          "source_ids": ["S1", "S2", "S3", "S4"],
+          "trial": {
+            "population": "Các ca giao lịch sử có đủ đơn, xe, ma trận và bản chốt của điều phối viên, gồm ca thường và ca cao điểm.",
+            "comparator": "Tuyến điều phối chốt lịch sử trên cùng đơn, xe, ràng buộc và ma trận, với VROOM làm đối chứng thứ hai.",
+            "measurement": "Mức giảm trung vị theo từng cặp ca của tổng phút chạy xe, chỉ xem xét khi không phát sinh đơn bị bỏ hoặc vi phạm ràng buộc.",
+            "unit": "%",
+            "direction": "at_least",
+            "threshold": 10
+          }
+        },
+        {
+          "id": "O2",
+          "title": "Gửi thẳng tuyến mới vào hệ thống điều xe",
+          "capability_ids": ["T2"],
+          "problem_id": "B1",
+          "business_change": "Cập nhật tuyến chính thức ngay khi bộ giải tìm được phương án mới.",
+          "workflow": ["Tạo tuyến từ đơn và xe", "Gửi lệnh cập nhật vào hệ thống điều xe đang chạy"],
+          "exceptions": ["Khung giờ thay đổi sau khi xe rời kho cần hành động điều phối"],
+          "integration": "Cần quyền gửi lệnh điều xe vào hệ thống vận hành.",
+          "baseline_option": "Bản nháp được điều phối viên xem trước khi cập nhật.",
+          "kpis": ["Tỷ lệ lệnh điều xe buộc phải sửa lại"],
+          "pilot": "Chỉ mô phỏng hành động gửi lệnh trên bản sao khi thử trong phạm vi hiện tại.",
+          "stop_rule": "Dừng tích hợp gửi lệnh chừng nào giới hạn chỉ đọc còn hiệu lực.",
+          "cost_assumptions": ["Cần xác minh công tích hợp và cách phục hồi khi cập nhật sai."],
+          "source_ids": ["S2", "S4"]
+        }
+      ]
+    },
+    "review": {
+      "reviews": [
+        {
+          "option_id": "O1",
+          "strongest_counterargument": "Ma trận có thể đánh giá sai ca cao điểm và kế hoạch hiện tại có thể đã đủ tốt trong dữ liệu thực tế.",
+          "unknowns": ["Chưa có người phụ trách, mẫu ca, số nền và quyền dùng dữ liệu.", "Ngưỡng giảm 10% là giả định cần thống nhất trước khi thử."],
+          "next_test": "Xin một ca đã ẩn thông tin có tuyến chốt để kiểm tra dữ liệu và đối chiếu dự báo thời gian với chuyến thực hiện.",
+          "source_ids": ["S1", "S2", "S3"],
+          "reasons": ["Các tài liệu cho thấy có bộ giải và tiền lệ triển khai, còn lợi thế của phân khúc này chưa được đo."],
+          "gates": {"owner": "unknown", "data": "unknown", "baseline": "unknown", "rights": "unknown", "advantage": "unknown"},
+          "grounding": []
+        },
+        {
+          "option_id": "O2",
+          "strongest_counterargument": "Tích hợp gửi lệnh nằm ngoài quyền của môi trường mô phỏng.",
+          "unknowns": ["Chưa biết quyền có thể được mở rộng trong một ca thử khác hay không."],
+          "next_test": "Giữ luồng mô phỏng chỉ đọc. Chỉ xem lại nếu phạm vi mới cho phép gửi lệnh và xác định người duyệt.",
+          "source_ids": ["S4"],
+          "reasons": ["Yêu cầu ghi của phương án mâu thuẫn trực tiếp với phạm vi ca."],
+          "gates": {"owner": "unknown", "data": "unknown", "baseline": "unknown", "rights": "failed", "advantage": "unknown"},
+          "grounding": [
+            {
+              "gate": "rights",
+              "source_id": "S4",
+              "quote": "Môi trường mô phỏng chỉ cho phép đọc bản sao và cấm gửi lệnh điều xe vào hệ thống đang chạy.",
+              "effect": "contradicts"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

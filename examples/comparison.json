@@ -1,0 +1,48 @@
+{
+  "label": "Xử lý đơn mua hàng PDF thành đơn bán nháp",
+  "basis": "simulated",
+  "currency": "VND",
+  "unit": "đơn",
+  "baseline": "current",
+  "volume": 500,
+  "min_cases": 6,
+  "min_savings_pct": 10,
+  "max_defect_pct": 5,
+  "options": [
+    {"id": "current", "label": "Quy tắc có sẵn và người duyệt", "kind": "current", "fixed_cost": 150000},
+    {"id": "buy", "label": "Dịch vụ đọc đơn mua hàng", "kind": "buy", "fixed_cost": 1600000},
+    {"id": "build", "label": "Bộ trích xuất nội bộ", "kind": "build", "fixed_cost": 300000}
+  ],
+  "cases": [
+    {"id": "PO-01", "results": {
+      "current": {"cost": 4200, "passed": true},
+      "buy": {"cost": 2900, "passed": true},
+      "build": {"cost": 2500, "passed": true}
+    }},
+    {"id": "PO-02", "results": {
+      "current": {"cost": 4600, "passed": true},
+      "buy": {"cost": 3100, "passed": true},
+      "build": {"cost": 2700, "passed": true}
+    }},
+    {"id": "PO-03", "results": {
+      "current": {"cost": 5100, "passed": true},
+      "buy": {"cost": 3300, "passed": true},
+      "build": {"cost": 3100, "passed": false}
+    }},
+    {"id": "PO-04", "results": {
+      "current": {"cost": 4700, "passed": true},
+      "buy": {"cost": 3200, "passed": true},
+      "build": {"cost": 2600, "passed": true}
+    }},
+    {"id": "PO-05", "results": {
+      "current": {"cost": 5400, "passed": true},
+      "buy": {"cost": 3500, "passed": true},
+      "build": {"cost": 3200, "passed": false}
+    }},
+    {"id": "PO-06", "results": {
+      "current": {"cost": 4800, "passed": true},
+      "buy": {"cost": 3200, "passed": true},
+      "build": {"cost": 2700, "passed": true}
+    }}
+  ]
+}
