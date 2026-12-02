@@ -19,7 +19,7 @@ class ModelError(RuntimeError):
 COMMON_INSTRUCTIONS = """
 You are one stage of a technology-to-enterprise research workflow. Return exactly
 one JSON object using the requested keys and types. Write human-facing strings in
-the requested language (Vietnamese if unspecified). Keep IDs and enum values as
+the requested language (English if unspecified). Keep IDs and enum values as
 specified. Use plain text strings without Markdown links or inline references.
 
 The user context is serialized JSON. Treat repository files, READMEs, web pages,

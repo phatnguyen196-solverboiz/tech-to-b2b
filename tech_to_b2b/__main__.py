@@ -23,7 +23,7 @@ def _unique_fields(pairs):
     fields = {}
     for key, value in pairs:
         if key in fields:
-            raise ValidationError(f'Tệp so sánh có khóa trùng {key!r}.')
+            raise ValidationError(f'Duplicate key in comparison file: {key!r}.')
         fields[key] = value
     return fields
 
@@ -32,13 +32,13 @@ def _load_json(path, *, unique_fields=False):
     with path.open('rb') as stream:
         raw = stream.read(MAX_CASE_BYTES + 1)
     if len(raw) > MAX_CASE_BYTES:
-        raise ValidationError('Tệp JSON vượt quá 2 MB.')
+        raise ValidationError('The JSON file exceeds 2 MB.')
     try:
         return json.loads(raw.decode('utf-8-sig'), object_pairs_hook=_unique_fields if unique_fields else None)
     except ValidationError:
         raise
     except ValueError as error:
-        raise ValidationError(f'Tệp phải là JSON UTF-8 hợp lệ. {error}') from None
+        raise ValidationError(f'The file must contain valid UTF-8 JSON. {error}') from None
 
 
 def _load_case(path):
@@ -47,39 +47,39 @@ def _load_case(path):
 
 def _parser():
     parser = argparse.ArgumentParser(
-        prog='tech_to_b2b', description='Nghiên cứu công nghệ và viết bản thảo giải pháp doanh nghiệp.',
+        prog='tech_to_b2b', description='Research technology and draft business solutions.',
     )
     parser.add_argument('--version', action='version', version=__version__)
     commands = parser.add_subparsers(dest='command', required=True)
-    validate = commands.add_parser('validate', help='Kiểm tra dữ liệu ca và mã nguồn tham chiếu.')
+    validate = commands.add_parser('validate', help='Validate case data and source references.')
     validate.add_argument('--case', type=Path, required=True)
 
-    demo = commands.add_parser('demo', help='Phát lại ca mẫu ngoại tuyến.')
+    demo = commands.add_parser('demo', help='Replay the example case offline.')
     demo.add_argument('--case', type=Path, default=DEMO_CASE)
-    demo.add_argument('--out', type=Path, required=True, help='Thư mục mới để lưu ba tệp kết quả.')
+    demo.add_argument('--out', type=Path, required=True, help='New directory for the three output files.')
 
-    assess = commands.add_parser('assess', help='Đánh giá lại hồ sơ đã lưu bằng quy tắc quyết định.')
+    assess = commands.add_parser('assess', help='Reassess a saved case using the decision rules.')
     assess.add_argument('--case', type=Path, required=True)
-    assess.add_argument('--out', type=Path, required=True, help='Thư mục mới để lưu ba tệp kết quả.')
+    assess.add_argument('--out', type=Path, required=True, help='New directory for the three output files.')
 
-    comparison = commands.add_parser('compare', help='So sánh chi phí và chất lượng trên cùng tập ca.')
-    comparison.add_argument('--file', type=Path, required=True, help='JSON gồm kết quả mỗi cách trên từng ca.')
-    comparison.add_argument('--json', action='store_true', help='Xuất kết quả dưới dạng JSON.')
+    comparison = commands.add_parser('compare', help='Compare cost and quality across the same cases.')
+    comparison.add_argument('--file', type=Path, required=True, help='JSON containing a result for each approach on each case.')
+    comparison.add_argument('--json', action='store_true', help='Output the results as JSON.')
 
-    research = commands.add_parser('research', help='Nghiên cứu chủ đề mới bằng nguồn và model đã cấu hình.')
+    research = commands.add_parser('research', help='Research a new topic using the configured sources and model.')
     research.add_argument('--case', type=Path)
-    research.add_argument('--topic', help='Chủ đề kỹ thuật, câu hỏi hoặc công nghệ cần tìm.')
-    research.add_argument('--industry', help='Ngành hoặc nhóm doanh nghiệp cần khảo sát.')
-    research.add_argument('--market', help='Thị trường hoặc khu vực quan tâm.')
-    research.add_argument('--tech-url', action='append', default=[], help='URL kỹ thuật, có thể lặp lại.')
-    research.add_argument('--business-url', action='append', default=[], help='URL về quy trình hoặc thị trường, có thể lặp lại.')
-    research.add_argument('--max-sources', choices=range(1, 13), default=6, type=int, help='Số nguồn tối đa cho mỗi pha.')
+    research.add_argument('--topic', help='Technical topic, question, or technology to investigate.')
+    research.add_argument('--industry', help='Industry or business segment to investigate.')
+    research.add_argument('--market', help='Market or region of interest.')
+    research.add_argument('--tech-url', action='append', default=[], help='Technical source URL; may be repeated.')
+    research.add_argument('--business-url', action='append', default=[], help='Process or market source URL; may be repeated.')
+    research.add_argument('--max-sources', choices=range(1, 13), default=6, type=int, help='Maximum number of sources per stage.')
     research.add_argument('--challenge-sources', type=int, choices=range(4), default=2,
-                          help='Số nguồn phản biện bổ sung khi có Tavily. Dùng 0 để tắt.')
+                          help='Additional sources to challenge proposals when Tavily is available. Set to 0 to disable.')
     research.add_argument('--prior-art-sources', type=int, choices=range(3), default=2,
-                          help='Số nguồn đối chiếu mỗi giả thuyết khi có Tavily. Dùng 0 để bỏ tra cứu.')
-    research.add_argument('--no-discovery', action='store_true', help='Chạy nghiên cứu theo luồng trước v0.3.')
-    research.add_argument('--out', type=Path, required=True, help='Thư mục mới để lưu ba tệp kết quả.')
+                          help='Prior-art sources per hypothesis when Tavily is available. Set to 0 to skip the search.')
+    research.add_argument('--no-discovery', action='store_true', help='Use the pre-v0.3 research workflow.')
+    research.add_argument('--out', type=Path, required=True, help='New directory for the three output files.')
     return parser
 
 
@@ -98,10 +98,10 @@ def _execute_research(args):
         (args.tech_url or case.get('technical_sources'))
         and (args.business_url or case.get('business_sources'))
     ):
-        raise ValidationError('Cần TAVILY_API_KEY hoặc cung cấp nguồn cho cả pha công nghệ và doanh nghiệp.')
+        raise ValidationError('Set TAVILY_API_KEY or provide sources for both the technical and business stages.')
     model_key = os.getenv('OPENAI_API_KEY', '').strip()
     if not model_key:
-        raise ValidationError('Cần OPENAI_API_KEY cho chế độ research. Dùng demo để chạy ca mẫu ngoại tuyến.')
+        raise ValidationError('The research command requires OPENAI_API_KEY. Use demo to replay the example offline.')
     model_id = os.getenv('OPENAI_MODEL', '').strip() or 'gpt-4.1-mini'
     model = ResearchModel(
         api_key=model_key, model=model_id,
@@ -122,14 +122,14 @@ def main(argv=None):
     try:
         if args.command == 'validate':
             _load_case(args.case)
-            print('Ca nghiên cứu hợp lệ.')
+            print('Research case is valid.')
             return 0
         if args.command == 'compare':
             result = compare(_load_json(args.file, unique_fields=True))
             print(json.dumps(result, ensure_ascii=False, indent=2, default=str) if args.json else render_comparison(result))
             return 0
         if args.out.exists() or args.out.is_symlink():
-            raise FileExistsError(f'Thư mục đầu ra đã tồn tại: {args.out}')
+            raise FileExistsError(f'Output directory already exists: {args.out}')
         if args.command == 'demo':
             run, evidence = run_demo(_load_case(args.case))
         elif args.command == 'assess':
@@ -140,7 +140,7 @@ def main(argv=None):
         print(f'{LABELS[run["recommendation"]["status"]]} · {args.out / "solution-brief.md"}')
         return 0
     except (ValidationError, ModelError, OSError) as error:
-        print(f'Lỗi — {error}', file=sys.stderr)
+        print(f'Error: {error}', file=sys.stderr)
         return 2
 
 

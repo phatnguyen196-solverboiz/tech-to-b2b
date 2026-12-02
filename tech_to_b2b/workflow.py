@@ -55,7 +55,7 @@ def _result(case, mode, stages, evidence, warnings, *, business_plan=None, retri
     applied = {row['proposal_sha256'] for row in decisions}
     ignored = [item for item in attestations if item not in visible_attestations or item['proposal_sha256'] not in applied]
     if ignored:
-        warnings.append(f'{len(ignored)} xác nhận không áp dụng vì khác phiên bản phương án hoặc thiếu nguồn trong phiên.')
+        warnings.append(f'{len(ignored)} attestation(s) did not apply because the proposal version differed or the source was missing from the run.')
     run = {
         'schema_version': 2,
         'mode': mode,
@@ -102,7 +102,7 @@ def _stage(model, name, context, *, check=None, **validation):
             return checked
         except ValidationError as error:
             last_error = error
-    raise ValidationError(f'Đầu ra model vẫn chưa hợp lệ sau một lần sửa. {last_error}')
+    raise ValidationError(f'The model output is still invalid after one correction. {last_error}')
 
 
 class _EvidenceBook:
@@ -122,11 +122,11 @@ class _EvidenceBook:
     def collect(self, collector, *, phase, queries, urls, seeds, limit, exclude_urls=()):
         warnings = []
         if len(seeds) > limit:
-            warnings.append(f'{phase}: chỉ dùng {limit} nguồn đầu tiên trong case.')
+            warnings.append(f'{phase}: using only the first {limit} sources in the case.')
         sources = list(seeds[:limit])
         if len(sources) == limit:
             if urls:
-                warnings.append(f'{phase}: giới hạn nguồn đã đầy, chưa đọc các URL bổ sung.')
+                warnings.append(f'{phase}: the source limit was reached before reading the additional URLs.')
             return sources, warnings
         new_sources, notes = collector.collect(
             phase=phase, queries=queries, urls=urls, limit=limit - len(sources),
@@ -149,7 +149,7 @@ class _EvidenceBook:
             sources.append(source)
             self.retrieved_ids.add(source['id'])
         if not sources:
-            warnings.append(f'{phase}: không có nguồn dùng được.')
+            warnings.append(f'{phase}: no usable sources.')
         return sources, warnings
 
 
@@ -176,7 +176,7 @@ def _check_directions(options, eligible):
         key = option['discovery_id']
         candidate = eligible.get(key)
         if candidate is None or key in selected:
-            raise ValidationError('options.discovery_id: cần một hướng đã qua đối chiếu và chưa dùng')
+            raise ValidationError('options.discovery_id: expected an unused hypothesis that passed the prior-art review')
         selected.add(key)
         trial = {name: value for name, value in candidate['pilot'].items() if name != 'kill_criterion'}
         if (
@@ -186,9 +186,9 @@ def _check_directions(options, eligible):
             or option['baseline_option'] != trial['comparator']
             or not set(candidate['precedent_source_ids']).intersection(option['source_ids'])
         ):
-            raise ValidationError(f'options.discovery_id: giữ nguyên căn cứ, phạm vi và phép thử của {key}')
+            raise ValidationError(f'options.discovery_id: retain the evidence, scope, and test for {key}')
     if selected and len(selected) == len(options['options']):
-        raise ValidationError('options: cần giữ ít nhất một phương án thông thường để đối chiếu')
+        raise ValidationError('options: retain at least one conventional proposal for comparison')
 
 
 def run_research(
@@ -198,7 +198,7 @@ def run_research(
     validate_case(case)
     public_context = {
         **{key: case.get(key, '') for key in ('topic', 'industry', 'market')},
-        'language': 'vi',
+        'language': 'en',
     }
     context = {
         **public_context,
@@ -214,7 +214,7 @@ def run_research(
         collector, phase='technology', queries=plan['tech_queries'], urls=list(tech_urls),
         seeds=tech_seeds, limit=max_sources,
     )
-    technical = {'capabilities': [], 'unknowns': ['Không thu được nguồn công nghệ trong phiên nghiên cứu.']}
+    technical = {'capabilities': [], 'unknowns': ['No technical sources were retrieved in this research run.']}
     focused_plan = plan
     if tech:
         technical = _stage(model, 'technology', {**public_context, 'plan': plan, 'sources': tech}, source_ids=_ids(tech))
@@ -228,7 +228,7 @@ def run_research(
         collector, phase='business', queries=focused_plan['business_queries'], urls=list(business_urls),
         seeds=business_seeds, limit=max_sources,
     )
-    business = {'problems': [], 'unknowns': ['Không thu được nguồn doanh nghiệp trong phiên nghiên cứu.']}
+    business = {'problems': [], 'unknowns': ['No business sources were retrieved in this research run.']}
     if business_sources:
         business = _stage(model, 'business', {
             **context, 'plan': focused_plan, 'technology': technical, 'sources': business_sources,
@@ -265,7 +265,7 @@ def run_research(
             )
         except (ModelError, ValidationError) as error:
             discovery = {'status': 'failed', 'candidates': [], 'assessments': [], 'searches': [], 'skipped_lenses': []}
-            warnings.append(f'Vòng tìm hướng mới chưa hoàn thành. {error}')
+            warnings.append(f'The discovery stage did not finish. {error}')
         else:
             warnings.extend(notes)
             if prior_art:
@@ -304,7 +304,7 @@ def run_research(
                 collector, phase='business', queries=queries, urls=[], seeds=[], limit=challenge_budget,
                 exclude_urls=tuple(source['url'] for source in all_sources if source['url']),
             )
-            warnings.extend(f'Phản biện bổ sung — {note}' for note in challenge_warnings)
+            warnings.extend(f'Additional review: {note}' for note in challenge_warnings)
             challenge.update(status='no_new_sources', source_ids=_ids(counter_sources))
             if counter_sources:
                 evidence['challenge_sources'] = counter_sources
@@ -318,7 +318,7 @@ def run_research(
                         sources={source['id']: source for source in reviewed_sources})
                 except (ModelError, ValidationError) as error:
                     challenge['status'] = 'review_failed'
-                    warnings.append(f'Phản biện bổ sung chưa cập nhật được đánh giá. {error}')
+                    warnings.append(f'The additional review did not update the assessment. {error}')
                 else:
                     challenge.update(status='revised', reviewer_gate_changes=review_delta(review, revised))
                     review = revised

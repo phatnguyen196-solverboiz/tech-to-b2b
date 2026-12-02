@@ -26,17 +26,17 @@ def _gate_result(gate, review, attestation, policy_ids):
     supports = [anchor for anchor in anchors if anchor['effect'] == 'supports']
     contradicts = [anchor for anchor in anchors if anchor['effect'] == 'contradicts']
     if attestation and attestation['state'] == 'failed':
-        return 'failed', 'Có xác nhận thất bại cho đúng phương án.', anchors
+        return 'failed', 'A matching attestation confirms that this proposal failed.', anchors
     if supports and contradicts:
-        return 'unknown', 'Các đoạn nguồn được phân loại theo hai hướng. Cần phân giải mâu thuẫn.', anchors
+        return 'unknown', 'Source excerpts point in both directions. Resolve the conflict.', anchors
     proposed = review['gates'][gate]
     if proposed == 'failed' and any(anchor['source_id'] in policy_ids for anchor in contradicts):
-        return 'failed', 'Có đoạn dẫn từ ràng buộc của vấn đề đang xét.', anchors
+        return 'failed', 'A source excerpt documents a constraint for this case.', anchors
     if proposed == 'confirmed' and supports and attestation and attestation['state'] == 'confirmed':
-        return 'confirmed', 'Có đoạn dẫn và xác nhận cho đúng phiên bản phương án.', anchors
+        return 'confirmed', 'A source excerpt and an attestation match this proposal version.', anchors
     if proposed != 'unknown':
-        return 'unknown', 'Đánh giá của model chưa đủ căn cứ để chốt điều kiện này.', anchors
-    return 'unknown', 'Cần xác minh điều kiện này.', anchors
+        return 'unknown', 'The model assessment does not provide enough evidence to resolve this condition.', anchors
+    return 'unknown', 'This condition requires verification.', anchors
 
 
 def evaluate(options, reviews, problems, sources, attestations=(), *, customer_scope=''):

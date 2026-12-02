@@ -22,4 +22,4 @@ The live research workflow reads technical and business sources, proposes option
 
 The `research` command uses a Chat Completions-compatible model service. Seed URLs can supply sources for both phases. An optional Tavily connection adds web search. The `compare` command evaluates current, off-the-shelf, and custom approaches against the same cases and cost assumptions.
 
-See the [full Vietnamese guide](GUIDE.vi.md) for live research commands, model settings, output formats, and how to reassess a proposal with new customer evidence.
+See the [complete guide](GUIDE.md) for live research commands, model settings, output formats, and how to reassess a proposal with new customer evidence.

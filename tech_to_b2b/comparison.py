@@ -7,53 +7,53 @@ import math
 from .contracts import ValidationError
 
 
-KIND_LABELS = {'current': 'Đang dùng', 'buy': 'Mua', 'build': 'Tự xây'}
+KIND_LABELS = {'current': 'Current', 'buy': 'Buy', 'build': 'Build'}
 
 
 def _object(value, path):
     if not isinstance(value, dict):
-        raise ValidationError(f'{path} phải là đối tượng JSON.')
+        raise ValidationError(f'{path} must be a JSON object.')
     return value
 
 
 def _text(value, path):
     if not isinstance(value, str) or not value.strip():
-        raise ValidationError(f'{path} phải là chuỗi có nội dung.')
+        raise ValidationError(f'{path} must be a nonempty string.')
     return value
 
 
 def _positive_integer(value, path):
     if type(value) is not int or value <= 0:
-        raise ValidationError(f'{path} phải là số nguyên dương.')
+        raise ValidationError(f'{path} must be a positive integer.')
     return value
 
 
 def _amount(value, path):
     if type(value) not in (int, float) or value < 0 or (type(value) is float and not math.isfinite(value)):
-        raise ValidationError(f'{path} phải là số hữu hạn từ 0 trở lên.')
+        raise ValidationError(f'{path} must be finite and nonnegative.')
     return Fraction(str(value)) if type(value) is float else Fraction(value)
 
 
 def _percentage(value, path):
     amount = _amount(value, path)
     if amount > 100:
-        raise ValidationError(f'{path} phải nằm trong khoảng 0–100.')
+        raise ValidationError(f'{path} must be between 0 and 100.')
     return amount
 
 
 def _options(raw_options, baseline):
     if not isinstance(raw_options, list) or len(raw_options) < 2:
-        raise ValidationError('options phải có ít nhất hai phương án.')
+        raise ValidationError('options must contain at least two options.')
     options = {}
     for index, raw in enumerate(raw_options):
         path = f'options[{index}]'
         option = _object(raw, path)
         option_id = _text(option.get('id'), f'{path}.id')
         if option_id in options:
-            raise ValidationError(f'Mã phương án trùng lặp: {option_id!r}.')
+            raise ValidationError(f'Duplicate option ID: {option_id!r}.')
         kind = _text(option.get('kind'), f'{path}.kind')
         if kind not in KIND_LABELS:
-            raise ValidationError(f'{path}.kind phải là current, buy hoặc build.')
+            raise ValidationError(f'{path}.kind must be current, buy, or build.')
         options[option_id] = {
             'id': option_id,
             'label': _text(option.get('label'), f'{path}.label'),
@@ -61,13 +61,13 @@ def _options(raw_options, baseline):
             'fixed_cost': _amount(option.get('fixed_cost'), f'{path}.fixed_cost'),
         }
     if baseline not in options or options[baseline]['kind'] != 'current':
-        raise ValidationError('baseline phải trỏ đến một phương án current trong options.')
+        raise ValidationError('baseline must point to a current option in options.')
     return options
 
 
 def _totals(raw_cases, options):
     if not isinstance(raw_cases, list):
-        raise ValidationError('cases phải là danh sách ca so sánh.')
+        raise ValidationError('cases must be a list of comparison cases.')
     costs = dict.fromkeys(options, Fraction(0))
     defects = dict.fromkeys(options, 0)
     case_ids = set()
@@ -76,17 +76,17 @@ def _totals(raw_cases, options):
         case = _object(raw, path)
         case_id = _text(case.get('id'), f'{path}.id')
         if case_id in case_ids:
-            raise ValidationError(f'Mã ca trùng lặp: {case_id!r}.')
+            raise ValidationError(f'Duplicate case ID: {case_id!r}.')
         case_ids.add(case_id)
         results = _object(case.get('results'), f'{path}.results')
         if results.keys() != options.keys():
-            raise ValidationError(f'{path}.results phải có đúng một kết quả cho mỗi phương án.')
+            raise ValidationError(f'{path}.results must contain exactly one result per option.')
         for option_id, raw_result in results.items():
             result_path = f'{path}.results[{option_id!r}]'
             result = _object(raw_result, result_path)
             cost = _amount(result.get('cost'), f'{result_path}.cost')
             if type(result.get('passed')) is not bool:
-                raise ValidationError(f'{result_path}.passed phải là true hoặc false.')
+                raise ValidationError(f'{result_path}.passed must be true or false.')
             costs[option_id] += cost
             defects[option_id] += int(not result['passed'])
     return costs, defects
@@ -122,11 +122,11 @@ def _decimal(value):
 
 def compare(payload: object) -> dict:
     """Validate paired observations and choose the lowest-cost eligible option."""
-    data = _object(payload, 'Tệp so sánh')
+    data = _object(payload, 'Comparison file')
     label = _text(data.get('label'), 'label')
     basis = _text(data.get('basis'), 'basis')
     if basis not in ('simulated', 'observed'):
-        raise ValidationError('basis phải là simulated hoặc observed.')
+        raise ValidationError('basis must be simulated or observed.')
     currency = _text(data.get('currency'), 'currency')
     unit = _text(data.get('unit'), 'unit')
     baseline = _text(data.get('baseline'), 'baseline')
@@ -178,21 +178,21 @@ def _inline(value):
 
 
 def render_comparison(result: dict) -> str:
-    """Render a Vietnamese comparison with an explicit label for simulated results."""
-    basis = 'MÔ PHỎNG' if result['basis'] == 'simulated' else 'QUAN SÁT'
+    """Render a comparison in English with an explicit label for simulated results."""
+    basis = 'SIMULATED' if result['basis'] == 'simulated' else 'OBSERVED'
     unit = _inline(result['unit'])
     currency = _inline(result['currency'])
     lines = [
         f'# {_inline(result["label"])}',
         '',
-        f'Dữ liệu {basis.lower()}. Số ca ghép cặp {result["case_count"]}/{result["min_cases"]} ca tối thiểu.',
-        f'Phân bổ chi phí cố định theo {result["volume"]:,} {unit}. '
-        f'Ngưỡng lỗi tối đa {_display(result["max_defect_pct"], "%")} và '
-        f'mức tiết kiệm tối thiểu {_display(result["min_savings_pct"], "%")} khi thay phương án đang dùng đạt chuẩn.',
+        f'{basis.title()} data. {result["case_count"]} paired cases; minimum required: {result["min_cases"]}.',
+        f'Fixed-cost allocation volume: {result["volume"]:,} (unit: {unit}). '
+        f'Maximum defect rate: {_display(result["max_defect_pct"], "%")}. '
+        f'Minimum savings to replace a qualifying incumbent: {_display(result["min_savings_pct"], "%")}.',
         '',
-        f'Chi phí và chênh lệch tính bằng {currency}/{unit}. Chênh lệch dương nghĩa là tiết kiệm so với đối chứng.',
+        f'Costs and differences are in {currency}/{unit}. A positive difference is a saving against the baseline.',
         '',
-        '| Phương án | Loại | Biến phí TB | Cố định phân bổ | Tổng chi phí | Tỷ lệ lỗi | Tiết kiệm |',
+        '| Approach | Type | Avg. variable cost | Allocated fixed cost | Total cost | Defect rate | Savings |',
         '|---|---|---:|---:|---:|---:|---:|',
     ]
     labels = {}
@@ -200,10 +200,10 @@ def render_comparison(result: dict) -> str:
         label = _inline(option['label'])
         labels[option['id']] = label
         if option['id'] == result['baseline']:
-            label += ' (đối chứng)'
+            label += ' (baseline)'
         defects = _display(option['defect_pct'], '%')
         if option['quality_eligible'] is False:
-            defects += ' (vượt ngưỡng)'
+            defects += ' (above limit)'
         savings = _display(option['savings_per_unit'])
         if option['savings_pct'] is not None:
             savings += f' ({_display(option["savings_pct"], "%")})'
@@ -214,17 +214,17 @@ def render_comparison(result: dict) -> str:
         ]) + ' |')
 
     reasons = {
-        'below_min_cases': 'Chưa đủ số ca ghép cặp.',
-        'all_above_defect_limit': 'Tất cả phương án vượt ngưỡng lỗi.',
-        'tied_lowest_cost': 'Có nhiều phương án đạt ngưỡng lỗi cùng mức chi phí thấp nhất.',
-        'incumbent_lowest_cost': 'Đối chứng đạt ngưỡng lỗi và có chi phí thấp nhất.',
-        'incumbent_above_defect_limit': 'Đối chứng vượt ngưỡng lỗi. Phương án đề xuất có chi phí thấp nhất trong số phương án đạt ngưỡng.',
-        'below_min_savings': 'Mức tiết kiệm so với đối chứng chưa đạt ngưỡng đổi phương án.',
-        'clears_savings_threshold': 'Phương án có chi phí thấp nhất trong số phương án đạt ngưỡng lỗi và đạt mức tiết kiệm yêu cầu.',
+        'below_min_cases': 'Too few paired cases.',
+        'all_above_defect_limit': 'All options exceed the defect limit.',
+        'tied_lowest_cost': 'Several qualifying options tie for lowest cost.',
+        'incumbent_lowest_cost': 'The baseline meets the defect limit and has the lowest cost.',
+        'incumbent_above_defect_limit': 'The baseline exceeds the defect limit. The recommended option has the lowest cost among qualifying options.',
+        'below_min_savings': 'Savings against the baseline do not meet the switching threshold.',
+        'clears_savings_threshold': 'The option has the lowest cost among those that meet the defect limit and clears the savings threshold.',
     }
-    recommendations = {'retain_baseline': 'Giữ', 'recommend': 'Chọn'}
-    decision = 'Chưa chọn phương án.'
+    recommendations = {'retain_baseline': 'Keep', 'recommend': 'Choose'}
+    decision = 'No option selected.'
     if result['recommended'] is not None:
         decision = f'{recommendations[result["status"]]} {labels[result["recommended"]]}.'
-    lines.extend(['', f'**Kết luận {basis.lower()}** · {decision} {reasons[result["reason"]]}'])
+    lines.extend(['', f'**{basis.title()} conclusion** · {decision} {reasons[result["reason"]]}'])
     return '\n'.join(lines)

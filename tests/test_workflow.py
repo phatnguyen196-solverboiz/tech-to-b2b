@@ -27,7 +27,7 @@ class WorkflowTests(unittest.TestCase):
             [('O1', 'verify_more'), ('O2', 'stop')],
         )
         brief = render_brief(run, evidence)
-        self.assertIn('Dữ kiện có thể đổi quyết định', brief)
+        self.assertIn('Evidence that could change the decision', brief)
         for source in evidence['technical_sources'] + evidence['business_sources']:
             self.assertIn(source['url'] or source['title'], brief)
 
@@ -90,7 +90,7 @@ class WorkflowTests(unittest.TestCase):
         self.case['customer_scope'] = 'fixture-customer-b'
         run, _ = run_demo(self.case)
         self.assertEqual(run['recommendation']['status'], 'verify_more')
-        self.assertIn('khác phiên bản phương án', ' '.join(run['warnings']))
+        self.assertIn('the proposal version differed', ' '.join(run['warnings']))
 
     def test_contradictory_sources_keep_gate_open(self):
         self._make_first_option_ready()
@@ -101,7 +101,7 @@ class WorkflowTests(unittest.TestCase):
         })
         run, _ = run_demo(self.case)
         self.assertEqual(run['recommendation']['gates']['rights'], 'unknown')
-        self.assertIn('mâu thuẫn', run['recommendation']['gate_basis']['rights']['note'])
+        self.assertIn('conflict', run['recommendation']['gate_basis']['rights']['note'])
 
     def test_public_feature_mention_cannot_stop_observed_customer_rights(self):
         review = self.case['stages']['review']['reviews'][0]
@@ -139,7 +139,7 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, 'B99'):
             validate_case(self.case)
         options[0]['problem_id'] = 'B1'
-        with self.assertRaisesRegex(ValidationError, 'thiếu nguồn'):
+        with self.assertRaisesRegex(ValidationError, 'missing source'):
             validate_case(self.case)
 
     def test_invalid_trial_threshold_is_rejected(self):
@@ -159,7 +159,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(decision['status'], 'verify_more')
 
     def test_review_matches_every_option_exactly_once(self):
-        with self.assertRaisesRegex(ValidationError, 'mỗi phương án'):
+        with self.assertRaisesRegex(ValidationError, 'each proposal'):
             validate_stage('review', {'reviews': []}, options=['O1'])
 
     def test_live_order_and_validation_retry_use_earlier_outputs(self):
@@ -201,7 +201,7 @@ class WorkflowTests(unittest.TestCase):
         stages['review'] = {'reviews': []}
         run, evidence = run_demo(self.case)
         self.assertEqual(run['recommendation']['option_id'], None)
-        self.assertIn('chưa có phương án', render_brief(run, evidence))
+        self.assertIn('did not identify an option', render_brief(run, evidence))
 
     def test_live_discovery_attaches_a_supported_direction_beside_a_conventional_option(self):
         stages = self.case['stages']
@@ -261,7 +261,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(run['recommendation']['status'], 'verify_more')
         self.assertEqual(evidence['prior_art_sources'][0]['url'], source['url'])
         self.assertEqual([row.get('discovery_id') for row in run['stages']['options']['options']], [None, 'D1'])
-        self.assertIn('Có khác biệt để kiểm thử', render_brief(run, evidence))
+        self.assertIn('A testable difference exists', render_brief(run, evidence))
 
     def test_empty_live_retrieval_skips_synthesis_and_preserves_uncertainty(self):
         model = Mock()

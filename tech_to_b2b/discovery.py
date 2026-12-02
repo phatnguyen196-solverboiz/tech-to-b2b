@@ -44,7 +44,7 @@ def _model_stage(model, name, payload, validate):
             return validate(raw)
         except ValidationError as error:
             if attempt:
-                raise ValidationError(f'{name}: đầu ra vẫn chưa hợp lệ sau một lần sửa. {error}') from error
+                raise ValidationError(f'{name}: output is still invalid after one correction. {error}') from error
             feedback = {'validation_feedback': str(error)}
 
 
@@ -54,13 +54,13 @@ def _validate_candidate(proposal, capabilities, problems):
     _check(proposal, DIVERGE_SCHEMA, 'diverge')
     candidate = proposal['candidate']
     if candidate['capability_id'] not in capabilities or candidate['problem_id'] not in problems:
-        raise ValidationError('diverge: capability_id hoặc problem_id không có trong dữ liệu đầu vào')
+        raise ValidationError('diverge: capability_id or problem_id is not present in the input')
     queries = candidate['prior_art_queries']
     if not 1 <= len(queries) <= 2 or len(set(map(_key, queries))) != len(queries):
-        raise ValidationError('diverge.prior_art_queries: cần một hoặc hai truy vấn khác nhau')
+        raise ValidationError('diverge.prior_art_queries: expected one or two distinct queries')
     for query in queries:
         if len(query) > 300 or _PRIVATE_QUERY_PARTS.search(query):
-            raise ValidationError('diverge.prior_art_queries: cần cụm từ công khai, tối đa 300 ký tự')
+            raise ValidationError('diverge.prior_art_queries: expected public search terms of at most 300 characters')
     return deepcopy(candidate)
 
 
@@ -94,17 +94,17 @@ def _collect(candidates, collect_prior_art, limit):
         if collect_prior_art is not None and limit:
             found, notes = collect_prior_art(list(queries), limit)
             if len(found) > limit:
-                raise ValidationError('prior_art: nguồn trả về vượt ngân sách cho mỗi giả thuyết')
+                raise ValidationError('prior_art: the number of sources exceeds the per-hypothesis budget')
             warnings.extend(f'{candidate_id}: {note}' for note in notes)
             status = 'sources_found' if found else 'no_results'
         scoped = {}
         for source in found:
             validate_source(source, 'prior_art.source')
             if not source['url'] or source['kind'] == 'customer':
-                raise ValidationError('prior_art.source: cần tài liệu công khai cho phép đối chiếu')
+                raise ValidationError('prior_art.source: public material is required for comparison')
             source_id = source['id']
             if source_id in catalog and source != catalog[source_id]:
-                raise ValidationError(f'prior_art.source: ID {source_id} chỉ được trỏ tới một tài liệu')
+                raise ValidationError(f'prior_art.source: ID {source_id} must refer to only one document')
             catalog[source_id] = source
             scoped[source_id] = source
         by_candidate[candidate_id] = scoped
@@ -122,9 +122,9 @@ def _original(source):
 def _gap_assessment(candidate):
     return {
         'candidate_id': candidate['id'], 'status': 'undecided', 'anchors': [],
-        'closest_precedent': 'Chưa xác định được tiền lệ có đoạn dẫn.',
-        'comparison': 'Chưa có đoạn dẫn từ tài liệu gốc để đối chiếu cơ chế của giải pháp hiện có.',
-        'next_test': f'Đối chiếu tài liệu của giải pháp hiện có rồi thử trên cùng tập ca với {candidate["pilot"]["comparator"]}.',
+        'closest_precedent': 'No precedent with a source excerpt has been identified.',
+        'comparison': 'No excerpt from an original source is available to compare the current mechanism.',
+        'next_test': f'Review documentation for the existing solution, then test the same cases against {candidate["pilot"]["comparator"]}.',
     }
 
 
@@ -133,7 +133,7 @@ def _validate_assessments(proposal, candidates, scoped):
     judgments = proposal['assessments']
     by_id = {row['candidate_id']: row for row in judgments}
     if len(judgments) != len(by_id) or by_id.keys() != scoped.keys():
-        raise ValidationError('differentiate: cần đánh giá đúng một lần cho mỗi giả thuyết')
+        raise ValidationError('differentiate: each hypothesis must be evaluated exactly once')
 
     assessments = {}
     for candidate in candidates:
@@ -144,11 +144,11 @@ def _validate_assessments(proposal, candidates, scoped):
             source = scoped[candidate_id].get(anchor['source_id'])
             quote = anchor['quote']
             if source is None or len(quote.strip()) < 20 or quote not in source['excerpt']:
-                raise ValidationError(f'differentiate.{candidate_id}.quote: cần đoạn dẫn nguyên văn từ nguồn của giả thuyết')
+                raise ValidationError(f'differentiate.{candidate_id}.quote: expected a verbatim quote from a source for the hypothesis')
             if _original(source):
                 original = True
         if row['status'] != 'undecided' and not original:
-            raise ValidationError(f'differentiate.{candidate_id}.anchors: cần đoạn dẫn từ tài liệu gốc để so sánh')
+            raise ValidationError(f'differentiate.{candidate_id}.anchors: an excerpt from an original source is required for comparison')
         if not row['anchors']:
             row = {**_gap_assessment(candidate), 'next_test': row['next_test']}
         assessments[candidate_id] = row
@@ -183,7 +183,7 @@ def run_discovery(model, context, collect_prior_art, *, per_candidate_limit=1):
     Raises ValidationError or the model's ModelError on malformed or failed stages.
     """
     if type(per_candidate_limit) is not int or not 0 <= per_candidate_limit <= 2:
-        raise ValidationError('per_candidate_limit: cần số nguyên từ 0 đến 2')
+        raise ValidationError('per_candidate_limit: expected an integer from 0 to 2')
     discovery = {
         'status': 'insufficient_context', 'candidates': [], 'skipped_lenses': [],
         'assessments': [], 'searches': [],

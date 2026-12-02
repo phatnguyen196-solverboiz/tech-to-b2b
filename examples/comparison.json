@@ -1,17 +1,17 @@
 {
-  "label": "Xử lý đơn mua hàng PDF thành đơn bán nháp",
+  "label": "Convert PDF purchase orders into draft sales orders",
   "basis": "simulated",
   "currency": "VND",
-  "unit": "đơn",
+  "unit": "order",
   "baseline": "current",
   "volume": 500,
   "min_cases": 6,
   "min_savings_pct": 10,
   "max_defect_pct": 5,
   "options": [
-    {"id": "current", "label": "Quy tắc có sẵn và người duyệt", "kind": "current", "fixed_cost": 150000},
-    {"id": "buy", "label": "Dịch vụ đọc đơn mua hàng", "kind": "buy", "fixed_cost": 1600000},
-    {"id": "build", "label": "Bộ trích xuất nội bộ", "kind": "build", "fixed_cost": 300000}
+    {"id": "current", "label": "Existing rules with human review", "kind": "current", "fixed_cost": 150000},
+    {"id": "buy", "label": "Purchase-order extraction service", "kind": "buy", "fixed_cost": 1600000},
+    {"id": "build", "label": "In-house extractor", "kind": "build", "fixed_cost": 300000}
   ],
   "cases": [
     {"id": "PO-01", "results": {

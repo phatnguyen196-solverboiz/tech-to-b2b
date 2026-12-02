@@ -69,49 +69,49 @@ TRIAL_SCHEMA = {
 def _check(value, spec, path):
     if spec is str:
         if not isinstance(value, str) or not value.strip() or len(value) > 16_000:
-            raise ValidationError(f'{path}: cần chuỗi có nội dung, tối đa 16000 ký tự')
+            raise ValidationError(f'{path}: expected a nonempty string of at most 16,000 characters')
     elif spec is bool:
         if type(value) is not bool:
-            raise ValidationError(f'{path}: cần true hoặc false')
+            raise ValidationError(f'{path}: expected true or false')
     elif spec is float:
         if type(value) not in (int, float) or not -1e100 <= value <= 1e100 or not math.isfinite(value):
-            raise ValidationError(f'{path}: cần giá trị số hữu hạn')
+            raise ValidationError(f'{path}: expected a finite number')
     elif isinstance(spec, tuple):
         if value not in spec:
-            raise ValidationError(f'{path}: giá trị phải thuộc {", ".join(spec)}')
+            raise ValidationError(f'{path}: expected one of {", ".join(spec)}')
     elif isinstance(spec, list):
         if not isinstance(value, list) or len(value) > 50:
-            raise ValidationError(f'{path}: cần danh sách tối đa 50 mục')
+            raise ValidationError(f'{path}: expected a list of at most 50 items')
         for index, item in enumerate(value):
             _check(item, spec[0], f'{path}[{index}]')
     else:
         if not isinstance(value, dict):
-            raise ValidationError(f'{path}: cần một đối tượng JSON')
+            raise ValidationError(f'{path}: expected a JSON object')
         missing = spec.keys() - value.keys()
         extra = value.keys() - spec.keys()
         if missing or extra:
-            raise ValidationError(f'{path}: thiếu {sorted(missing)}, thừa {sorted(extra)}')
+            raise ValidationError(f'{path}: missing {sorted(missing)}, unexpected {sorted(extra)}')
         for key, child in spec.items():
             _check(value[key], child, f'{path}.{key}')
 
 
 def _identifier(value, path):
     if not ID_PATTERN.fullmatch(value):
-        raise ValidationError(f'{path}: ID phải bắt đầu bằng chữ và tối đa 32 ký tự ASCII')
+        raise ValidationError(f'{path}: ID must start with a letter and contain at most 32 ASCII characters')
 
 
 def _unique(values, path):
     if len(set(values)) != len(values):
-        raise ValidationError(f'{path}: có ID trùng')
+        raise ValidationError(f'{path}: duplicate ID')
 
 
 def _references(values, allowed, path, *, required=False):
     if required and not values:
-        raise ValidationError(f'{path}: cần ít nhất một tham chiếu')
+        raise ValidationError(f'{path}: at least one reference is required')
     _unique(values, path)
     invalid = set(values) - set(allowed)
     if invalid:
-        raise ValidationError(f'{path}: ID không có trong dữ liệu đầu vào {sorted(invalid)}')
+        raise ValidationError(f'{path}: IDs not present in the input: {sorted(invalid)}')
 
 
 def validate_url(url, path):
@@ -125,12 +125,12 @@ def validate_url(url, path):
     except ValueError:
         valid = False
     if not valid or len(url) > 2_048:
-        raise ValidationError(f'{path}: cần URL http hoặc https, không kèm thông tin đăng nhập')
+        raise ValidationError(f'{path}: expected an HTTP or HTTPS URL without login credentials')
 
 
 def validate_source(source, path):
     if not isinstance(source, dict) or not isinstance(source.get('date'), str):
-        raise ValidationError(f'{path}: cần đối tượng nguồn có trường date dạng chuỗi')
+        raise ValidationError(f'{path}: expected a source object with a string date field')
     local = source.get('kind') in ('customer', 'constraint') and source.get('url') == ''
     checked = {**source, 'date': source['date'] or 'unknown'}
     if local:
@@ -143,9 +143,9 @@ def validate_source(source, path):
 
 def _check_anchor(item, sources, path):
     if item['source_id'] not in sources:
-        raise ValidationError(f'{path}.source_id: nguồn không có trong phiên')
+        raise ValidationError(f'{path}.source_id: source not present in this run')
     if not contains_quote(sources[item['source_id']]['excerpt'], item['quote']):
-        raise ValidationError(f'{path}.quote: cần đoạn dẫn từ nguồn đã lưu, tối thiểu 20 ký tự')
+        raise ValidationError(f'{path}.quote: expected a quote from a saved source, at least 20 characters long')
 
 
 def validate_stage(stage, value, *, source_ids=(), capabilities=(), problems=(), options=(), sources=None):
@@ -188,10 +188,10 @@ def validate_stage(stage, value, *, source_ids=(), capabilities=(), problems=(),
             linked.append(problems_by_id[row['problem_id']])
             for item in linked:
                 if not cited.intersection(item['source_ids']):
-                    raise ValidationError(f'{path}.source_ids: thiếu nguồn của hồ sơ {item["id"]}')
+                    raise ValidationError(f'{path}.source_ids: missing source for record {item["id"]}')
             for field in ('workflow', 'exceptions', 'kpis'):
                 if not row[field]:
-                    raise ValidationError(f'{path}.{field}: cần ít nhất một mục')
+                    raise ValidationError(f'{path}.{field}: at least one item is required')
         if stage == 'review':
             for anchor_index, anchor in enumerate(row['grounding']):
                 anchor_path = f'{path}.grounding[{anchor_index}]'
@@ -200,19 +200,19 @@ def validate_stage(stage, value, *, source_ids=(), capabilities=(), problems=(),
     if stage == 'review':
         reviewed = {row['option_id'] for row in rows}
         if reviewed != set(options):
-            raise ValidationError('review.reviews: phải phản biện đúng một lần cho mỗi phương án')
+            raise ValidationError('review.reviews: each proposal must be reviewed exactly once')
     return value
 
 
 def validate_case(case, *, require_stages=False):
     if not isinstance(case, dict):
-        raise ValidationError('case: cần một đối tượng JSON')
+        raise ValidationError('case: expected a JSON object')
     fields = {
         'topic', 'industry', 'market', 'technical_sources', 'business_sources',
         'customer_inputs', 'customer_notes', 'customer_scope', 'customer_attestations', 'stages',
     }
     if extras := case.keys() - fields:
-        raise ValidationError(f'case: trường không được hỗ trợ {sorted(extras)}')
+        raise ValidationError(f'case: unsupported fields {sorted(extras)}')
     _check(case.get('topic'), str, 'case.topic')
     for key in ('industry', 'market', 'customer_scope'):
         if key in case:
@@ -220,7 +220,7 @@ def validate_case(case, *, require_stages=False):
     _check(case.get('customer_notes', []), [str], 'case.customer_notes')
     facts = case.get('customer_inputs', {})
     if not isinstance(facts, dict) or facts.keys() - set(GATES):
-        raise ValidationError('case.customer_inputs: chỉ dùng owner, data, baseline, rights, advantage')
+        raise ValidationError('case.customer_inputs: only owner, data, baseline, rights, and advantage are allowed')
     for key, value in facts.items():
         _check(value, bool, f'case.customer_inputs.{key}')
 
@@ -229,7 +229,7 @@ def validate_case(case, *, require_stages=False):
     for key in ('technical_sources', 'business_sources'):
         sources = case.get(key, [])
         if not isinstance(sources, list) or len(sources) > 30:
-            raise ValidationError(f'case.{key}: cần danh sách tối đa 30 nguồn')
+            raise ValidationError(f'case.{key}: expected a list of at most 30 sources')
         for index, source in enumerate(sources):
             validate_source(source, f'case.{key}[{index}]')
             catalog[source['id']] = source
@@ -244,21 +244,21 @@ def validate_case(case, *, require_stages=False):
         'source_id': str, 'quote': str,
     }], 'case.customer_attestations')
     if attestations and not case.get('customer_scope'):
-        raise ValidationError('case.customer_scope: cần mã hồ sơ khách hàng để áp dụng xác nhận')
+        raise ValidationError('case.customer_scope: a customer-case ID is required to apply attestations')
     _unique([(item['proposal_sha256'], item['gate']) for item in attestations], 'case.customer_attestations')
     for index, item in enumerate(attestations):
         path = f'case.customer_attestations[{index}]'
         if not re.fullmatch(r'[0-9a-f]{64}', item['proposal_sha256']):
-            raise ValidationError(f'{path}.proposal_sha256: dùng mã SHA-256 của phương án trong run.json')
+            raise ValidationError(f'{path}.proposal_sha256: use the proposal SHA-256 from run.json')
         _check_anchor(item, catalog, path)
         if item['source_id'] not in business_ids or catalog[item['source_id']]['kind'] != 'customer':
-            raise ValidationError(f'{path}.source_id: cần nguồn doanh nghiệp được ghi là customer')
+            raise ValidationError(f'{path}.source_id: expected a business source marked as customer')
 
     if not require_stages and 'stages' not in case:
         return case
     stages = case.get('stages')
     if not isinstance(stages, dict) or set(stages) != set(STAGES):
-        raise ValidationError('case.stages: cần plan, technology, business, options và review')
+        raise ValidationError('case.stages: plan, technology, business, options, and review are required')
     validate_stage('plan', stages['plan'])
     technical = validate_stage('technology', stages['technology'], source_ids=tech_ids)
     business = validate_stage('business', stages['business'], source_ids=business_ids)

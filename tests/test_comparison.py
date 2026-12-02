@@ -38,7 +38,7 @@ class ComparisonTests(unittest.TestCase):
         self.assertLess(built['unit_cost'], current['unit_cost'])
         self.assertEqual(built['defects'], 2)
         self.assertFalse(built['quality_eligible'])
-        self.assertIn('**Kết luận mô phỏng** · Giữ', render_comparison(result))
+        self.assertIn('**Simulated conclusion** · Keep', render_comparison(result))
 
     def test_lowest_eligible_option_wins_at_the_savings_threshold_regardless_of_kind(self):
         for kind in ('current', 'buy', 'build'):
@@ -48,7 +48,7 @@ class ComparisonTests(unittest.TestCase):
                 self.assertEqual(result['recommended'], 'alternative')
                 self.assertEqual(result['options'][1]['unit_cost'], 90)
                 self.assertEqual(result['options'][1]['savings_pct'], 10)
-                self.assertIn('**Kết luận quan sát** · Chọn', render_comparison(result))
+                self.assertIn('**Observed conclusion** · Choose', render_comparison(result))
 
     def test_loaded_cost_and_materiality_can_keep_the_incumbent(self):
         result = compare(observed_comparison())
@@ -104,27 +104,27 @@ class ComparisonTests(unittest.TestCase):
                 result = compare(payload)
                 self.assertEqual(result['status'], 'insufficient_evidence')
                 self.assertIsNone(result['recommended'])
-                self.assertIn('Chưa đủ số ca ghép cặp.', render_comparison(result))
+                self.assertIn('Too few paired cases.', render_comparison(result))
 
     def test_rejects_incomplete_or_duplicate_pairs(self):
         payload = observed_comparison()
         payload['cases'][0]['results'].pop('alternative')
-        with self.assertRaisesRegex(ValidationError, 'một kết quả cho mỗi phương án'):
+        with self.assertRaisesRegex(ValidationError, 'one result per option'):
             compare(payload)
         payload = observed_comparison()
         payload['cases'].append(payload['cases'][0])
-        with self.assertRaisesRegex(ValidationError, 'Mã ca trùng lặp'):
+        with self.assertRaisesRegex(ValidationError, 'Duplicate case ID'):
             compare(payload)
 
     def test_rejects_invalid_observation_values(self):
         for value in (True, -1, '100', float('nan'), float('inf')):
             with self.subTest(value=value):
                 payload = observed_comparison(cost=value)
-                with self.assertRaisesRegex(ValidationError, 'cost.*số hữu hạn'):
+                with self.assertRaisesRegex(ValidationError, 'cost.*finite'):
                     compare(payload)
         payload = observed_comparison()
         payload['cases'][0]['results']['current']['passed'] = 1
-        with self.assertRaisesRegex(ValidationError, 'passed.*true hoặc false'):
+        with self.assertRaisesRegex(ValidationError, 'passed.*true or false'):
             compare(payload)
 
 
